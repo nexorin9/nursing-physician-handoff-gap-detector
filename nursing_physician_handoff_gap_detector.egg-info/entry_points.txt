@@ -1,0 +1,2 @@
+[console_scripts]
+handoff-gap-detect = main:main

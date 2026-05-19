@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>护理-医生交接断层检测可视化看板</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            min-height: 100vh;
+        }
+        .header {
+            background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);
+            color: white;
+            padding: 24px 32px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        .header .subtitle {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 24px 32px;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .stat-card .label {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+        .stat-card .value {
+            font-size: 32px;
+            font-weight: 600;
+        }
+        .stat-card.type-a .value { color: #ff4d4f; }
+        .stat-card.type-b .value { color: #fa8c16; }
+        .stat-card.type-c .value { color: #1890ff; }
+        .stat-card.total .value { color: #722ed1; }
+        .charts-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+        .chart-card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .chart-card h3 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: #333;
+        }
+        .chart-container {
+            position: relative;
+            height: 280px;
+        }
+        .patient-timeline {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 24px;
+        }
+        .patient-timeline h3 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: #333;
+        }
+        .timeline-wrapper {
+            overflow-x: auto;
+        }
+        .timeline-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 800px;
+        }
+        .timeline-table th,
+        .timeline-table td {
+            padding: 12px 8px;
+            text-align: left;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 13px;
+        }
+        .timeline-table th {
+            background: #fafafa;
+            font-weight: 600;
+            color: #333;
+        }
+        .timeline-table tr:hover {
+            background: #f5f5f5;
+        }
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .badge-critical { background: #fff1f0; color: #ff4d4f; }
+        .badge-attention { background: #fff7e6; color: #fa8c16; }
+        .badge-normal { background: #f6ffed; color: #52c41a; }
+        .gap-type {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 600;
+            color: white;
+        }
+        .gap-type.type-a { background: #ff4d4f; }
+        .gap-type.type-b { background: #fa8c16; }
+        .gap-type.type-c { background: #1890ff; }
+        .no-data {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+            font-size: 14px;
+        }
+        .no-data img {
+            width: 120px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+        .error-msg {
+            background: #fff2f0;
+            border: 1px solid #ffccc7;
+            border-radius: 6px;
+            padding: 16px;
+            margin-bottom: 20px;
+            color: #ff4d4f;
+            font-size: 14px;
+        }
+        .file-input-wrapper {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 24px;
+            text-align: center;
+        }
+        .file-input-wrapper input[type="file"] {
+            display: none;
+        }
+        .file-input-label {
+            display: inline-block;
+            padding: 10px 24px;
+            background: #1890ff;
+            color: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+        .file-input-label:hover {
+            background: #096dd9;
+        }
+        .high-risk-section {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 24px;
+        }
+        .high-risk-section h3 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: #333;
+        }
+        .high-risk-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 12px;
+        }
+        .high-risk-item {
+            border: 1px solid #f0f0f0;
+            border-radius: 6px;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .high-risk-item.critical {
+            border-left: 3px solid #ff4d4f;
+        }
+        .high-risk-item.attention {
+            border-left: 3px solid #fa8c16;
+        }
+        .high-risk-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .high-risk-info .patient-id {
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .high-risk-info .bed-dept {
+            font-size: 12px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>护理-医生交接断层检测可视化看板</h1>
+        <div class="subtitle">Nursing-Physician Handoff Gap Detection Dashboard</div>
+    </div>
+
+    <div class="container">
+        <div class="file-input-wrapper">
+            <input type="file" id="jsonFileInput" accept=".json">
+            <label for="jsonFileInput" class="file-input-label">选择断层检测结果JSON文件</label>
+            <span id="fileName" style="margin-left: 12px; color: #666; font-size: 14px;"></span>
+        </div>
+
+        <div id="errorContainer"></div>
+
+        <div id="statsSection" style="display: none;">
+            <div class="stats-grid">
+                <div class="stat-card type-a">
+                    <div class="label">类型A断层</div>
+                    <div class="value" id="typeACount">0</div>
+                    <div style="font-size: 12px; color: #999; margin-top: 4px;">护理记录但医生未处理</div>
+                </div>
+                <div class="stat-card type-b">
+                    <div class="label">类型B断层</div>
+                    <div class="value" id="typeBCount">0</div>
+                    <div style="font-size: 12px; color: #999; margin-top: 4px;">医生处理但护理未记录</div>
+                </div>
+                <div class="stat-card type-c">
+                    <div class="label">类型C断层</div>
+                    <div class="value" id="typeCCount">0</div>
+                    <div style="font-size: 12px; color: #999; margin-top: 4px;">时间矛盾</div>
+                </div>
+                <div class="stat-card total">
+                    <div class="label">总断层数</div>
+                    <div class="value" id="totalGaps">0</div>
+                    <div style="font-size: 12px; color: #999; margin-top: 4px;">高风险患者 <span id="highRiskCount">0</span> 人</div>
+                </div>
+            </div>
+
+            <div class="charts-row">
+                <div class="chart-card">
+                    <h3>断层类型分布</h3>
+                    <div class="chart-container">
+                        <canvas id="typeChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <h3>科室断层分布</h3>
+                    <div class="chart-container">
+                        <canvas id="deptChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="high-risk-section" id="highRiskSection">
+                <h3>高风险患者 <span id="highRiskTitleCount">0</span> 人</h3>
+                <div class="high-risk-list" id="highRiskList"></div>
+            </div>
+
+            <div class="patient-timeline">
+                <h3>患者断层详情</h3>
+                <div class="timeline-wrapper">
+                    <table class="timeline-table" id="gapTable">
+                        <thead>
+                            <tr>
+                                <th>患者ID</th>
+                                <th>床号</th>
+                                <th>科室</th>
+                                <th>风险等级</th>
+                                <th>断层数</th>
+                                <th>断层类型</th>
+                            </tr>
+                        </thead>
+                        <tbody id="gapTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="noDataSection" class="no-data">
+            <div>请选择断层检测结果JSON文件加载数据</div>
+        </div>
+    </div>
+
+    <script>
+        let typeChart = null;
+        let deptChart = null;
+
+        // 格式化日期时间
+        function formatDateTime(isoString) {
+            if (!isoString) return '-';
+            const d = new Date(isoString);
+            const pad = n => n.toString().padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        }
+
+        // 获取风险等级标签类
+        function getRiskBadgeClass(level) {
+            const map = {
+                'critical': 'badge-critical',
+                'attention': 'badge-attention',
+                'normal': 'badge-normal'
+            };
+            return 'badge ' + (map[level] || 'badge-normal');
+        }
+
+        // 渲染高风险患者
+        function renderHighRiskPatients(highRiskList, patientSummary) {
+            const container = document.getElementById('highRiskList');
+            document.getElementById('highRiskTitleCount').textContent = highRiskList.length;
+
+            if (!highRiskList || highRiskList.length === 0) {
+                container.innerHTML = '<div style="color: #999; padding: 20px; text-align: center;">暂无高风险患者</div>';
+                return;
+            }
+
+            container.innerHTML = highRiskList.map(patient => {
+                const summary = patientSummary.find(p => p.patient_id === patient.patient_id) || {};
+                const typeABadge = summary.type_a_count > 0 ? `<span class="gap-type type-a">A:${summary.type_a_count}</span>` : '';
+                const typeBBadge = summary.type_b_count > 0 ? `<span class="gap-type type-b">B:${summary.type_b_count}</span>` : '';
+                const typeCBadge = summary.type_c_count > 0 ? `<span class="gap-type type-c">C:${summary.type_c_count}</span>` : '';
+
+                return `
+                    <div class="high-risk-item ${patient.risk_level}">
+                        <div class="high-risk-info">
+                            <div class="patient-id">${patient.patient_id}</div>
+                            <div class="bed-dept">床号: ${patient.bed_number} | ${patient.department}</div>
+                        </div>
+                        <div style="display: flex; gap: 4px; align-items: center;">
+                            ${typeABadge}${typeBBadge}${typeCBadge}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 渲染断层表格
+        function renderGapTable(patientSummary) {
+            const tbody = document.getElementById('gapTableBody');
+
+            if (!patientSummary || patientSummary.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #999; padding: 30px;">暂无数据</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = patientSummary.map(patient => {
+                const typeABadge = patient.type_a_count > 0 ? `<span class="gap-type type-a">A:${patient.type_a_count}</span>` : '';
+                const typeBBadge = patient.type_b_count > 0 ? `<span class="gap-type type-b">B:${patient.type_b_count}</span>` : '';
+                const typeCBadge = patient.type_c_count > 0 ? `<span class="gap-type type-c">C:${patient.type_c_count}</span>` : '';
+
+                return `
+                    <tr>
+                        <td>${patient.patient_id}</td>
+                        <td>${patient.bed_number}</td>
+                        <td>${patient.department}</td>
+                        <td><span class="${getRiskBadgeClass(patient.risk_level)}">${patient.risk_level === 'critical' ? '危急' : patient.risk_level === 'attention' ? '关注' : '正常'}</span></td>
+                        <td>${patient.total_gaps}</td>
+                        <td>${typeABadge}${typeBBadge}${typeCBadge}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // 渲染图表
+        function renderCharts(data) {
+            const typeACount = data.type_a_count || 0;
+            const typeBCount = data.type_b_count || 0;
+            const typeCCount = data.type_c_count || 0;
+
+            // 断层类型饼图
+            const typeCtx = document.getElementById('typeChart').getContext('2d');
+            if (typeChart) typeChart.destroy();
+            typeChart = new Chart(typeCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['类型A (护理→医生)', '类型B (医生→护理)', '类型C (时间矛盾)'],
+                    datasets: [{
+                        data: [typeACount, typeBCount, typeCCount],
+                        backgroundColor: ['#ff4d4f', '#fa8c16', '#1890ff'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { padding: 16, font: { size: 12 } }
+                        }
+                    }
+                }
+            });
+
+            // 科室分布柱状图
+            const deptCtx = document.getElementById('deptChart').getContext('2d');
+            const deptSummary = data.department_summary || {};
+            const departments = Object.keys(deptSummary);
+            const deptDataA = departments.map(d => deptSummary[d].type_a || 0);
+            const deptDataB = departments.map(d => deptSummary[d].type_b || 0);
+            const deptDataC = departments.map(d => deptSummary[d].type_c || 0);
+
+            if (deptChart) deptChart.destroy();
+            deptChart = new Chart(deptCtx, {
+                type: 'bar',
+                data: {
+                    labels: departments,
+                    datasets: [
+                        { label: '类型A', data: deptDataA, backgroundColor: '#ff4d4f' },
+                        { label: '类型B', data: deptDataB, backgroundColor: '#fa8c16' },
+                        { label: '类型C', data: deptDataC, backgroundColor: '#1890ff' }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { stacked: true, ticks: { font: { size: 11 } } },
+                        y: { stacked: true, beginAtZero: true }
+                    },
+                    plugins: {
+                        legend: { position: 'bottom', labels: { padding: 16, font: { size: 12 } } }
+                    }
+                }
+            });
+        }
+
+        // 加载JSON数据
+        function loadJsonData(data) {
+            const errorContainer = document.getElementById('errorContainer');
+            errorContainer.innerHTML = '';
+
+            try {
+                // 更新统计数据
+                document.getElementById('typeACount').textContent = data.type_a_count || 0;
+                document.getElementById('typeBCount').textContent = data.type_b_count || 0;
+                document.getElementById('typeCCount').textContent = data.type_c_count || 0;
+                document.getElementById('totalGaps').textContent = data.total_gaps || 0;
+                document.getElementById('highRiskCount').textContent = (data.high_risk_patients || []).length;
+
+                // 渲染图表
+                renderCharts(data);
+
+                // 渲染高风险患者
+                renderHighRiskPatients(data.high_risk_patients || [], data.patient_summary || []);
+
+                // 渲染表格
+                renderGapTable(data.patient_summary || []);
+
+                // 显示数据区域
+                document.getElementById('statsSection').style.display = 'block';
+                document.getElementById('noDataSection').style.display = 'none';
+            } catch (e) {
+                errorContainer.innerHTML = `<div class="error-msg">数据解析错误: ${e.message}</div>`;
+            }
+        }
+
+        // 文件输入处理
+        document.getElementById('jsonFileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            document.getElementById('fileName').textContent = file.name;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    loadJsonData(data);
+                } catch (err) {
+                    document.getElementById('errorContainer').innerHTML =
+                        `<div class="error-msg">JSON解析失败: ${err.message}</div>`;
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        // 尝试从URL参数加载
+        const urlParams = new URLSearchParams(window.location.search);
+        const dataFile = urlParams.get('data');
+        if (dataFile) {
+            fetch(dataFile)
+                .then(r => r.json())
+                .then(loadJsonData)
+                .catch(() => {
+                    document.getElementById('errorContainer').innerHTML =
+                        '<div class="error-msg">无法加载指定的数据文件</div>';
+                });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nursing-physician-handoff-gap-detector"
+version = "1.0.0"
+description = "护理交班-医生查房信息断层检测系统：将护理交班系统与医生病程记录在时间轴上对齐，检测信息断层"
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "MIT"}
+authors = [
+    {name = "ChaosForge", email = "chaosforge@example.com"}
+]
+keywords = ["healthcare", "medical", "nursing", "hospital", "gap-detection", "handoff"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Healthcare Industry",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+
+dependencies = [
+    "rich>=13.0.0",
+    "pyyaml>=6.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-cov>=4.0.0",
+]
+
+[project.scripts]
+handoff-gap-detect = "main:main"
+
+[project.urls]
+Homepage = "https://github.com/chaosforge/nursing-physician-handoff-gap-detector"
+Repository = "https://github.com/chaosforge/nursing-physician-handoff-gap-detector"
+Documentation = "https://github.com/chaosforge/nursing-physician-handoff-gap-detector#readme"
+
+[tool.setuptools]
+packages = ["src", "src.data", "src.engine", "src.cli"]
+package-dir = {"" = "."}
+
+[tool.setuptools.package-data]
+"*" = ["*.json", "*.yaml", "*.yml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short"
+
+[tool.ruff]
+line-length = 120
+target-version = "py38"
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.8"
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true
